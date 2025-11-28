@@ -1,5 +1,5 @@
 {
-    "name": "mautic/campaign-watch-bundle",
+    "name": "bellinatiperez/mautic-campaign-watch-bundle",
     "description": "Monitor and fix orphan leads in Mautic campaigns",
     "type": "mautic-plugin",
     "license": "MIT",
