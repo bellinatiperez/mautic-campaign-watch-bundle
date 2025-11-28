@@ -1,0 +1,238 @@
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block headerTitle %}{{ 'mautic.campaignwatch.header.index'|trans }}{% endblock %}
+
+{% block actions %}
+    <div class="btn-group">
+        <a href="{{ path('mautic_campaignwatch_export', {'type': 'orphans', 'days': days, 'campaign_id': selectedCampaign}) }}"
+           class="btn btn-default btn-sm">
+            <i class="fa fa-download"></i> {{ 'mautic.campaignwatch.export.orphans'|trans }}
+        </a>
+        <a href="{{ path('mautic_campaignwatch_export', {'type': 'reentries', 'days': days, 'campaign_id': selectedCampaign}) }}"
+           class="btn btn-default btn-sm">
+            <i class="fa fa-download"></i> {{ 'mautic.campaignwatch.export.reentries'|trans }}
+        </a>
+        {% if totalOrphans > 0 %}
+            <a href="{{ path('mautic_campaignwatch_fix', {'days': days, 'campaign_id': selectedCampaign}) }}"
+               class="btn btn-warning btn-sm"
+               data-toggle="ajax"
+               data-method="POST"
+               onclick="return confirm('{{ 'mautic.campaignwatch.fix.confirm'|trans }}');">
+                <i class="fa fa-wrench"></i> {{ 'mautic.campaignwatch.fix.all'|trans }}
+            </a>
+        {% endif %}
+    </div>
+{% endblock %}
+
+{% block content %}
+<div class="pa-md">
+    {# Filters #}
+    <div class="panel panel-default mb-3">
+        <div class="panel-body">
+            <form method="get" action="{{ path('mautic_campaignwatch_index') }}" class="form-inline">
+                <div class="form-group mr-2">
+                    <label class="mr-1">{{ 'mautic.campaignwatch.filter.campaign'|trans }}:</label>
+                    <select name="campaign_id" class="form-control" onchange="this.form.submit()">
+                        <option value="">{{ 'mautic.campaignwatch.filter.all_campaigns'|trans }}</option>
+                        {% for campaign in campaigns %}
+                            <option value="{{ campaign.id }}" {% if selectedCampaign == campaign.id %}selected{% endif %}>
+                                {{ campaign.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group mr-2">
+                    <label class="mr-1">{{ 'mautic.campaignwatch.filter.days'|trans }}:</label>
+                    <select name="days" class="form-control" onchange="this.form.submit()">
+                        <option value="7" {% if days == 7 %}selected{% endif %}>7 {{ 'mautic.campaignwatch.days'|trans }}</option>
+                        <option value="14" {% if days == 14 %}selected{% endif %}>14 {{ 'mautic.campaignwatch.days'|trans }}</option>
+                        <option value="30" {% if days == 30 %}selected{% endif %}>30 {{ 'mautic.campaignwatch.days'|trans }}</option>
+                        <option value="60" {% if days == 60 %}selected{% endif %}>60 {{ 'mautic.campaignwatch.days'|trans }}</option>
+                        <option value="90" {% if days == 90 %}selected{% endif %}>90 {{ 'mautic.campaignwatch.days'|trans }}</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-default">
+                    <i class="fa fa-filter"></i> {{ 'mautic.campaignwatch.filter.button'|trans }}
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {# Statistics Cards #}
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <div class="panel panel-default">
+                <div class="panel-body text-center">
+                    <h2>{{ statistics.campaign_count|default(0) }}</h2>
+                    <p class="text-muted mb-0">{{ 'mautic.campaignwatch.stats.campaigns'|trans }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-default">
+                <div class="panel-body text-center">
+                    <h2>{{ statistics.total_leads|default(0) }}</h2>
+                    <p class="text-muted mb-0">{{ 'mautic.campaignwatch.stats.total_leads'|trans }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-danger">
+                <div class="panel-body text-center">
+                    <h2 class="text-danger">{{ statistics.orphan_count|default(0) }}</h2>
+                    <p class="text-muted mb-0">{{ 'mautic.campaignwatch.stats.orphans'|trans }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="panel panel-warning">
+                <div class="panel-body text-center">
+                    <h2 class="text-warning">{{ reentriesSummary.total|default(0) }}</h2>
+                    <p class="text-muted mb-0">{{ 'mautic.campaignwatch.stats.reentries'|trans }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# Orphan Leads Table #}
+    <div class="panel panel-default">
+        <div class="panel-heading">
+            <h3 class="panel-title">
+                <i class="fa fa-exclamation-triangle text-danger"></i>
+                {{ 'mautic.campaignwatch.orphans.title'|trans }}
+                <span class="badge badge-danger">{{ totalOrphans }}</span>
+            </h3>
+        </div>
+        <div class="panel-body">
+            {% if orphans|length == 0 %}
+                <div class="alert alert-success">
+                    <i class="fa fa-check-circle"></i> {{ 'mautic.campaignwatch.orphans.none'|trans }}
+                </div>
+            {% else %}
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered">
+                        <thead>
+                            <tr>
+                                <th>{{ 'mautic.lead.lead'|trans }}</th>
+                                <th>{{ 'mautic.core.email'|trans }}</th>
+                                <th>{{ 'mautic.campaign.campaign'|trans }}</th>
+                                <th>{{ 'mautic.core.date.added'|trans }}</th>
+                                <th>{{ 'mautic.campaignwatch.rotation'|trans }}</th>
+                                <th>{{ 'mautic.core.actions'|trans }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for orphan in orphans %}
+                                <tr>
+                                    <td>
+                                        <a href="{{ path('mautic_contact_action', {'objectAction': 'view', 'objectId': orphan.lead_id}) }}" target="_blank">
+                                            #{{ orphan.lead_id }}
+                                            {% if orphan.firstname or orphan.lastname %}
+                                                - {{ orphan.firstname }} {{ orphan.lastname }}
+                                            {% endif %}
+                                        </a>
+                                    </td>
+                                    <td>{{ orphan.email|default('-') }}</td>
+                                    <td>
+                                        <a href="{{ path('mautic_campaignwatch_campaign', {'id': orphan.campaign_id, 'days': days}) }}" data-toggle="ajax">
+                                            {{ orphan.campaign_name }}
+                                        </a>
+                                    </td>
+                                    <td>{{ orphan.date_added|date('Y-m-d H:i') }}</td>
+                                    <td>
+                                        <span class="badge {% if orphan.rotation > 1 %}badge-warning{% else %}badge-default{% endif %}">
+                                            {{ orphan.rotation }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-xs">
+                                            <a href="{{ path('mautic_campaignwatch_fix', {'lead_id': orphan.lead_id, 'campaign_id': orphan.campaign_id}) }}"
+                                               class="btn btn-success btn-xs"
+                                               data-toggle="ajax"
+                                               data-method="POST"
+                                               title="{{ 'mautic.campaignwatch.fix.single'|trans }}">
+                                                <i class="fa fa-refresh"></i>
+                                            </a>
+                                            <a href="{{ path('mautic_campaignwatch_remove', {'lead_id': orphan.lead_id, 'campaign_id': orphan.campaign_id}) }}"
+                                               class="btn btn-danger btn-xs"
+                                               data-toggle="ajax"
+                                               data-method="POST"
+                                               onclick="return confirm('{{ 'mautic.campaignwatch.remove.confirm'|trans }}');"
+                                               title="{{ 'mautic.campaignwatch.remove.lead'|trans }}">
+                                                <i class="fa fa-times"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {# Pagination #}
+                {% if totalPages > 1 %}
+                    <div class="text-center">
+                        <ul class="pagination">
+                            {% if page > 1 %}
+                                <li>
+                                    <a href="{{ path('mautic_campaignwatch_index', {'page': page - 1, 'days': days, 'campaign_id': selectedCampaign}) }}" data-toggle="ajax">
+                                        <i class="fa fa-angle-left"></i>
+                                    </a>
+                                </li>
+                            {% endif %}
+
+                            {% for p in 1..totalPages %}
+                                {% if p <= 3 or p > totalPages - 3 or (p >= page - 2 and p <= page + 2) %}
+                                    <li {% if p == page %}class="active"{% endif %}>
+                                        <a href="{{ path('mautic_campaignwatch_index', {'page': p, 'days': days, 'campaign_id': selectedCampaign}) }}" data-toggle="ajax">
+                                            {{ p }}
+                                        </a>
+                                    </li>
+                                {% elseif p == 4 or p == totalPages - 3 %}
+                                    <li class="disabled"><span>...</span></li>
+                                {% endif %}
+                            {% endfor %}
+
+                            {% if page < totalPages %}
+                                <li>
+                                    <a href="{{ path('mautic_campaignwatch_index', {'page': page + 1, 'days': days, 'campaign_id': selectedCampaign}) }}" data-toggle="ajax">
+                                        <i class="fa fa-angle-right"></i>
+                                    </a>
+                                </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    {# Re-entries Summary #}
+    {% if reentriesSummary.total > 0 %}
+        <div class="panel panel-warning">
+            <div class="panel-heading">
+                <h3 class="panel-title">
+                    <i class="fa fa-repeat text-warning"></i>
+                    {{ 'mautic.campaignwatch.reentries.title'|trans }}
+                </h3>
+            </div>
+            <div class="panel-body">
+                <div class="row">
+                    <div class="col-md-4 text-center">
+                        <h3>{{ reentriesSummary.total }}</h3>
+                        <p class="text-muted">{{ 'mautic.campaignwatch.reentries.total'|trans }}</p>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <h3 class="text-warning">{{ reentriesSummary.medium }}</h3>
+                        <p class="text-muted">{{ 'mautic.campaignwatch.reentries.medium'|trans }} (5-9x)</p>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <h3 class="text-danger">{{ reentriesSummary.high }}</h3>
+                        <p class="text-muted">{{ 'mautic.campaignwatch.reentries.high'|trans }} (10x+)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{
+    "name": "mautic/campaign-watch-bundle",
+    "description": "Monitor and fix orphan leads in Mautic campaigns",
+    "type": "mautic-plugin",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "MauticPlugin\\MauticCampaignWatchBundle\\": ""
+        }
+    }
+}
